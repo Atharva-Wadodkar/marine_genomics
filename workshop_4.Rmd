@@ -1,0 +1,193 @@
+---
+title: "workshop_4"
+output: html_document
+---
+
+# created flye directory 
+```bash
+mkdir flye
+```
+# Change directory into flye and then make a symbolic link to the bbd read data
+```bash
+ln -s /pvol/data/metagenome_assembly/bbd_0.1.fastq.gz .
+```
+# Now make a new shell script called run_flye_bbd.sh and save it inside your flye directory. Edit it so it looks like this
+```bash
+#!/bin/bash
+#SBATCH --time=720
+#SBATCH --ntasks=12 --mem=10gb
+
+echo "Starting flye bbd in $(pwd) at $(date)"
+
+flye --nano-hq ../raw_data/bbd_0.1.fastq.gz --threads 12 --out-dir bbd --meta
+
+echo "Finished flye bbd in $(pwd) at $(date)"
+```
+# Finished running flye with batch number 537
+```bash
+sbatch run_flye_bbd.sh
+```
+# Got the results of flye bbd
+```bash
+Total length:	66666494
+Fragments:	7957
+Fragments N50:	13073
+Largest frg:	4706700
+Scaffolds:	0
+Mean coverage:	32
+```
+# Made new directory within marine_genomics
+```bash
+mkdir metabat
+cd metabat
+```
+# Extract depth information
+```bash
+cat ../flye/bbd/assembly_info.txt  | grep -v '#' | awk '{OFS="\t";print $1,$3}' > depths_bbd.txt
+```
+# Reorder contigs based on depth
+```bash
+cat depths_bbd.txt | awk '{print $1}' | xargs samtools faidx ../flye/bbd/assembly.fasta > assembly_bbd_ordered.fasta
+```
+# Run metabat
+```bash
+metabat2 -i assembly_bbd_ordered.fasta -a depths_bbd.txt --cvExt -o bins_bbd/metabat --seed 5
+```
+# Result from running metabat: 76 bins formed 
+
+# Skipped steps below due to long queues so I used the Pre prepared data and moved on to the next steps. 
+
+# Make a directory for checkm and cd into it
+```bash
+mkdir checkm
+cd checkm
+```
+# display the lengths of all contigs sorted from shortest to longest.
+```bash
+cat ../flye/bbd/assembly.fasta | bioawk -c fastx '{print length($seq),$name}' | sort -n
+```
+# Once you have found the longest contig substitute its name instead of contig_XX in the code below.
+```bash
+mkdir bins_bbd
+cp ../metabat/bins_bbd/*.fa bins_bbd/
+samtools faidx ../flye/bbd/assembly.fasta contig_XX > bins_bbd/contig_XX.fa
+```
+# Next create a slurm script for your checkm run. Your script should look like this and you should save it within your checkm directory as run_checkm_bbd.sh
+```bash
+#!/bin/bash
+#SBATCH --time=60
+#SBATCH --ntasks=6 --mem=40gb
+
+echo "Starting checkm in $(pwd) at $(date)"
+
+shopt -s expand_aliases
+alias checkm='apptainer run -B /pvol/:/pvol /pvol/data/sif/checkm.sif checkm'
+
+checkm lineage_wf bins_bbd out -t 4 -x fa -f checkm_results_bbd.txt
+
+echo "Finished checkm in $(pwd) at $(date)"
+```
+# Submit your checkm job like this
+```bash
+sbatch run_checkm_bbd.sh
+```
+# Change directory to the checkm folder.
+```bash
+cd checkm
+```
+# You can view the results in the terminal using cat, head, more or less commands. These all represent different ways to view a text file.
+```bash
+head checkm_results_bbd.txt 
+```
+# The checkm results are shown in the .txt file
+
+# Let’s focus on bins with a completeness greater than 15%. To extract the bin IDs for these we can use awk. This command should print only the lines where the 13th column has a value greater than 15.
+```bash
+cat checkm_results_bbd.txt | awk '$13>15'
+```
+# This seems to be the bins we want but we just want the bin ID not the entire line. To get this we can use the print command
+```bash
+cat checkm_results_bbd.txt | awk '$13>15{print $1}'
+```
+# Now let’s send this output to a file so that we can use it in the next step
+```bash 
+cat checkm_results_bbd.txt | awk '$13>15{print $1}' > bbd_topbins.txt
+```
+# First create a folder for gtdbtk in the top level of your project. Then change directory to this folder.
+```bash
+mkdir gtdbtk
+cd gtdbtk
+```
+# Now create a subfolder within the gtdbtk folder called genomes.
+```bash
+mkdir genomes
+```
+# For each of the topbins we want to copy a file corresponding to that bin into our genomes folder. We’ll build up the command in steps. First just get the while loop working
+```bash
+while read bin;do echo $bin;done < ../checkm/bbd_topbins.txt
+```
+# We need to turn this bin name into a path specifying the fasta file for the bin. So for every bin we need to prepend the path to its folder ../metabat/bins_bbd/ and then append the file extension .fa
+```bash
+while read bin;do echo "../metabat/bins_bbd/${bin}.fa";done < ../checkm/bbd_topbins.txt
+```
+# Now we are ready to perform the copy
+```bash
+while read bin;do cp "../metabat/bins_bbd/${bin}.fa" genomes;done < ../checkm/bbd_topbins.txt
+```
+# We have added the metabat list into the gemones folder
+
+# We now create a shell script for the gtdbtk directory
+```bash
+#!/bin/bash
+#SBATCH --time=60
+#SBATCH --ntasks=2 --mem=40gb
+
+echo "Starting gtdbtk in $(pwd) at $(date)"
+
+shopt -s expand_aliases
+alias gtdbtk='apptainer run -B /pvol:/pvol,/pvol/data/mg/gtdbtkdata/release207_v2/:/refdata /pvol/data/sif/gtdbtk.sif'
+
+gtdbtk classify_wf -x fa --cpus 2 --genome_dir genomes --out_dir out --skip_ani_screen
+
+echo "Finished gtdbtk in $(pwd) at $(date)"
+```
+# Submit the job
+```bash
+sbatch run_gtdbtk.sh
+```
+# Our ultimate goal is to use the BBD metagenome to improve our understanding of metabolic processes within the mat. A crucial step toward this is identifying the genes present within the genomes of bbd taxa. We will be using a program called prokka for this purpose. Prokka will not only identify the gene sequences, it also uses a range of methods to identify homologous genes with known functions. The idea behind this is that if two genes share a common ancestor (ie are homologous) their functions are likely to be similar. This in turn allows Prokka to assign a putative name and function to some of the genes within our newly assembled metagenome bins.
+```bash
+mkdir prokka
+cd prokka
+```
+# This output gives a good idea of the various steps prokka goes through.
+```bash
+head -n 1 ../checkm/bbd_topbins.txt
+```
+# Next find out the first bin ID in your list. In my case this was metabat.5
+```bash
+bin=metabat.5
+prokka --outdir $bin --prefix $bin  ../metabat/bins_bbd/${bin}.fa
+```
+# From the list in metabat.5 folder, we only want to look at the metabat.5.tsv folder which shows the name of each gene and its inferred name and functional info.
+
+# we run the run_prokka.sh file
+```bash
+#!/bin/bash
+#SBATCH --time=60
+#SBATCH --ntasks=2 --mem=2gb
+
+echo "Starting prokka in $(pwd) at $(date)"
+
+shopt -s expand_aliases
+alias prokka='apptainer run -B /pvol/:/pvol /pvol/data/sif/prokka.sif prokka'
+
+while read bin;do 
+  prokka --outdir $bin --prefix $bin "../metabat/bins_bbd/${bin}.fa";
+done < ../checkm/bbd_topbins.txt
+
+echo "Finished prokka in $(pwd) at $(date)"
+```
+
+
+
