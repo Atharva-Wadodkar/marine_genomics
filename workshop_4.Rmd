@@ -3,16 +3,20 @@ title: "workshop_4"
 output: html_document
 ---
 
-# created flye directory 
-```bash
+# Marine Genomics
+
+Created flye directory 
+```{r, eval=FALSE}
 mkdir flye
 ```
-# Change directory into flye and then make a symbolic link to the bbd read data
-```bash
+
+Change directory into flye and then make a symbolic link to the bbd read data
+```{r, eval=FALSE}
 ln -s /pvol/data/metagenome_assembly/bbd_0.1.fastq.gz .
 ```
-# Now make a new shell script called run_flye_bbd.sh and save it inside your flye directory. Edit it so it looks like this
-```bash
+
+Now make a new shell script called run_flye_bbd.sh and save it inside your flye directory. Edit it so it looks like this
+```{r, eval=FALSE}
 #!/bin/bash
 #SBATCH --time=720
 #SBATCH --ntasks=12 --mem=10gb
@@ -23,12 +27,14 @@ flye --nano-hq ../raw_data/bbd_0.1.fastq.gz --threads 12 --out-dir bbd --meta
 
 echo "Finished flye bbd in $(pwd) at $(date)"
 ```
-# Finished running flye with batch number 537
-```bash
+
+Finished running flye with batch number 537
+```{r, eval=FALSE}
 sbatch run_flye_bbd.sh
 ```
-# Got the results of flye bbd
-```bash
+
+Got the results of flye bbd
+```{r, eval=FALSE}
 Total length:	66666494
 Fragments:	7957
 Fragments N50:	13073
@@ -36,44 +42,52 @@ Largest frg:	4706700
 Scaffolds:	0
 Mean coverage:	32
 ```
-# Made new directory within marine_genomics
-```bash
+
+Made new directory within marine_genomics
+```{r, eval=FALSE}
 mkdir metabat
 cd metabat
 ```
-# Extract depth information
-```bash
+
+Extract depth information
+```{r, eval=FALSE}
 cat ../flye/bbd/assembly_info.txt  | grep -v '#' | awk '{OFS="\t";print $1,$3}' > depths_bbd.txt
 ```
-# Reorder contigs based on depth
-```bash
+
+Reorder contigs based on depth
+```{r, eval=FALSE}
 cat depths_bbd.txt | awk '{print $1}' | xargs samtools faidx ../flye/bbd/assembly.fasta > assembly_bbd_ordered.fasta
 ```
-# Run metabat
-```bash
+
+Run metabat
+```{r, eval=FALSE}
 metabat2 -i assembly_bbd_ordered.fasta -a depths_bbd.txt --cvExt -o bins_bbd/metabat --seed 5
 ```
-# Result from running metabat: 76 bins formed 
 
-# Skipped steps below due to long queues so I used the Pre prepared data and moved on to the next steps. 
+Result from running metabat: 76 bins formed 
 
-# Make a directory for checkm and cd into it
-```bash
+Skipped steps below due to long queues so I used the Pre prepared data and moved on to the next steps. 
+
+Make a directory for checkm and cd into it
+```{r, eval=FALSE}
 mkdir checkm
 cd checkm
 ```
-# display the lengths of all contigs sorted from shortest to longest.
-```bash
+
+Display the lengths of all contigs sorted from shortest to longest.
+```{r, eval=FALSE}
 cat ../flye/bbd/assembly.fasta | bioawk -c fastx '{print length($seq),$name}' | sort -n
 ```
-# Once you have found the longest contig substitute its name instead of contig_XX in the code below.
-```bash
+
+Once you have found the longest contig substitute its name instead of contig_XX in the code below.
+```{r, eval=FALSE}
 mkdir bins_bbd
 cp ../metabat/bins_bbd/*.fa bins_bbd/
 samtools faidx ../flye/bbd/assembly.fasta contig_XX > bins_bbd/contig_XX.fa
 ```
-# Next create a slurm script for your checkm run. Your script should look like this and you should save it within your checkm directory as run_checkm_bbd.sh
-```bash
+
+Next create a slurm script for your checkm run. Your script should look like this and you should save it within your checkm directory as run_checkm_bbd.sh
+```{r, eval=FALSE}
 #!/bin/bash
 #SBATCH --time=60
 #SBATCH --ntasks=6 --mem=40gb
@@ -87,57 +101,69 @@ checkm lineage_wf bins_bbd out -t 4 -x fa -f checkm_results_bbd.txt
 
 echo "Finished checkm in $(pwd) at $(date)"
 ```
-# Submit your checkm job like this
-```bash
+
+Submit your checkm job like this
+```{r, eval=FALSE}
 sbatch run_checkm_bbd.sh
 ```
-# Change directory to the checkm folder.
-```bash
+
+Change directory to the checkm folder.
+```{r, eval=FALSE}
 cd checkm
 ```
-# You can view the results in the terminal using cat, head, more or less commands. These all represent different ways to view a text file.
-```bash
+
+You can view the results in the terminal using cat, head, more or less commands. These all represent different ways to view a text file.
+```{r, eval=FALSE}
 head checkm_results_bbd.txt 
 ```
-# The checkm results are shown in the .txt file
 
-# Let’s focus on bins with a completeness greater than 15%. To extract the bin IDs for these we can use awk. This command should print only the lines where the 13th column has a value greater than 15.
-```bash
+The checkm results are shown in the .txt file
+
+Let’s focus on bins with a completeness greater than 15%. To extract the bin IDs for these we can use awk. This command should print only the lines where the 13th column has a value greater than 15.
+```{r, eval=FALSE}
 cat checkm_results_bbd.txt | awk '$13>15'
 ```
-# This seems to be the bins we want but we just want the bin ID not the entire line. To get this we can use the print command
-```bash
+
+This seems to be the bins we want but we just want the bin ID not the entire line. To get this we can use the print command
+```{r, eval=FALSE}
 cat checkm_results_bbd.txt | awk '$13>15{print $1}'
 ```
-# Now let’s send this output to a file so that we can use it in the next step
-```bash 
+
+Now let’s send this output to a file so that we can use it in the next step
+```{r, eval=FALSE}
 cat checkm_results_bbd.txt | awk '$13>15{print $1}' > bbd_topbins.txt
 ```
-# First create a folder for gtdbtk in the top level of your project. Then change directory to this folder.
-```bash
+
+First create a folder for gtdbtk in the top level of your project. Then change directory to this folder.
+```{r, eval=FALSE}
 mkdir gtdbtk
 cd gtdbtk
 ```
-# Now create a subfolder within the gtdbtk folder called genomes.
-```bash
+
+Now create a subfolder within the gtdbtk folder called genomes.
+```{r, eval=FALSE}
 mkdir genomes
 ```
-# For each of the topbins we want to copy a file corresponding to that bin into our genomes folder. We’ll build up the command in steps. First just get the while loop working
-```bash
+
+For each of the topbins we want to copy a file corresponding to that bin into our genomes folder. We’ll build up the command in steps. First just get the while loop working
+```{r, eval=FALSE}
 while read bin;do echo $bin;done < ../checkm/bbd_topbins.txt
 ```
-# We need to turn this bin name into a path specifying the fasta file for the bin. So for every bin we need to prepend the path to its folder ../metabat/bins_bbd/ and then append the file extension .fa
-```bash
+
+We need to turn this bin name into a path specifying the fasta file for the bin. So for every bin we need to prepend the path to its folder ../metabat/bins_bbd/ and then append the file extension .fa
+```{r, eval=FALSE}
 while read bin;do echo "../metabat/bins_bbd/${bin}.fa";done < ../checkm/bbd_topbins.txt
 ```
-# Now we are ready to perform the copy
-```bash
+
+Now we are ready to perform the copy
+```{r, eval=FALSE}
 while read bin;do cp "../metabat/bins_bbd/${bin}.fa" genomes;done < ../checkm/bbd_topbins.txt
 ```
-# We have added the metabat list into the gemones folder
 
-# We now create a shell script for the gtdbtk directory
-```bash
+We have added the metabat list into the gemones folder
+
+We now create a shell script for the gtdbtk directory
+```{r, eval=FALSE}
 #!/bin/bash
 #SBATCH --time=60
 #SBATCH --ntasks=2 --mem=40gb
@@ -151,28 +177,33 @@ gtdbtk classify_wf -x fa --cpus 2 --genome_dir genomes --out_dir out --skip_ani_
 
 echo "Finished gtdbtk in $(pwd) at $(date)"
 ```
-# Submit the job
-```bash
+
+Submit the job
+```{r, eval=FALSE}
 sbatch run_gtdbtk.sh
 ```
-# Our ultimate goal is to use the BBD metagenome to improve our understanding of metabolic processes within the mat. A crucial step toward this is identifying the genes present within the genomes of bbd taxa. We will be using a program called prokka for this purpose. Prokka will not only identify the gene sequences, it also uses a range of methods to identify homologous genes with known functions. The idea behind this is that if two genes share a common ancestor (ie are homologous) their functions are likely to be similar. This in turn allows Prokka to assign a putative name and function to some of the genes within our newly assembled metagenome bins.
-```bash
+
+Our ultimate goal is to use the BBD metagenome to improve our understanding of metabolic processes within the mat. A crucial step toward this is identifying the genes present within the genomes of bbd taxa. We will be using a program called prokka for this purpose. Prokka will not only identify the gene sequences, it also uses a range of methods to identify homologous genes with known functions. The idea behind this is that if two genes share a common ancestor (ie are homologous) their functions are likely to be similar. This in turn allows Prokka to assign a putative name and function to some of the genes within our newly assembled metagenome bins.
+```{r, eval=FALSE}
 mkdir prokka
 cd prokka
 ```
-# This output gives a good idea of the various steps prokka goes through.
-```bash
+
+This output gives a good idea of the various steps prokka goes through.
+```{r, eval=FALSE}
 head -n 1 ../checkm/bbd_topbins.txt
 ```
-# Next find out the first bin ID in your list. In my case this was metabat.5
-```bash
+
+Next find out the first bin ID in your list. In my case this was metabat.5
+```{r, eval=FALSE}
 bin=metabat.5
 prokka --outdir $bin --prefix $bin  ../metabat/bins_bbd/${bin}.fa
 ```
-# From the list in metabat.5 folder, we only want to look at the metabat.5.tsv folder which shows the name of each gene and its inferred name and functional info.
 
-# we run the run_prokka.sh file
-```bash
+From the list in metabat.5 folder, we only want to look at the metabat.5.tsv folder which shows the name of each gene and its inferred name and functional info.
+
+We run the run_prokka.sh file
+```{r, eval=FALSE}
 #!/bin/bash
 #SBATCH --time=60
 #SBATCH --ntasks=2 --mem=2gb
@@ -188,74 +219,103 @@ done < ../checkm/bbd_topbins.txt
 
 echo "Finished prokka in $(pwd) at $(date)"
 ```
-# First create a directory for minpath results and change into it. Run the following commands from the top level of your project directory.
+
+First create a directory for minpath results and change into it. Run the following commands from the top level of your project directory.
 ```{r, eval=FALSE}
 mkdir minpath
 cd minpath
 ```
 
-# Run the longest bin within the prokka folder 
+Run the longest bin within the prokka folder 
 ```{r, eval=FALSE}
 head ../prokka/metabat.3/metabat.3.tsv
 ```
 
-# For input to minpath we only want to keep a unique ID for each gene (column 1) and its EC number (column 5). We can transform the tsv into this format using awk like this.
+For input to minpath we only want to keep a unique ID for each gene (column 1) and its EC number (column 5). We can transform the tsv into this format using awk like this.
 ```{r, eval=FALSE}
 head ../prokka/metabat.3/metabat.3.tsv | awk -F '\t' '{print $1,$5}'
 ```
 
-# Note that here we are using -F '\t' to tell awk that our input is tab separated. We also want to filter the output to only include lines with an EC number.
+Note that here we are using -F '\t' to tell awk that our input is tab separated. We also want to filter the output to only include lines with an EC number.
 ```{r, eval=FALSE}
 head ../prokka/metabat.3/metabat.3.tsv | awk -F '\t' '$5{print $1,$5}'
 ```
 
-# Next we need to ensure that the output is tab separated and we also need to remove the header line. 
+Next we need to ensure that the output is tab separated and we also need to remove the header line. 
 ```{r, eval=FALSE}
 head ../prokka/metabat.3/metabat.3.tsv | awk -F '\t' '$5{OFS="\t";print $1,$5}' | grep -v '^locus'
 ```
 
-# This of course only processes the first 10 lines … we need to change head to cat to include all genes.
+This of course only processes the first 10 lines … we need to change head to cat to include all genes.
 ```{r, eval=FALSE}
 cat ../prokka/metabat.3/metabat.3.tsv | awk -F '\t' '$5{OFS="\t";print $1,$5}' | grep -v '^locus'
 ```
 
-# Finally we send the output to a file so that it can be used as input to minpath.
+Finally we send the output to a file so that it can be used as input to minpath.
 ```{r, eval=FALSE}
 cat ../prokka/metabat.3/metabat.3.tsv | awk -F '\t' '$5{OFS="\t";print $1,$5}' | grep -v '^locus' > metabat.3.ec
 ```
 
-# Now run minpath on this file as follows;
+Now run minpath on this file as follows;
 ```{r, eval=FALSE}
 minpath -ec metabat.3.ec -report metabat.3.ec.report -details metabat.3.ec.details
 ```
 
-# Take a look at the top few lines of output
+Take a look at the top few lines of output
 ```{r, eval=FALSE}
 head metabat.3.ec.report
 ```
 
-# We look at the first line; "path PWY-6012-1 any n/a  naive 1  minpath 1  fam0  1  fam-found  1  name  acyl carrier protein activation"; here, 
-# PWY-7321 which is a pathway identifier in the metacyc database. You can use this to lookup the full pathway. Eg PWY-7321
-# fam0 4 tells us that four gene families are involved in this pathway
-# fam-found 2 tells us that we found 2 gene families from the pathway in this genome
-# name ecdysteroid metabolism (arthropods) is a name for the pathway
+We look at the first line; "path PWY-6012-1 any n/a  naive 1  minpath 1  fam0  1  fam-found  1  name  acyl carrier protein activation"; here, 
 
-# When prokka is done you can run the following code to prepare minpath inputs for all bins.
+- PWY-7321 which is a pathway identifier in the metacyc database. You can use this to lookup the full pathway. Eg PWY-7321
+
+- fam0 4 tells us that four gene families are involved in this pathway
+
+- fam-found 2 tells us that we found 2 gene families from the pathway in this genome
+
+- name ecdysteroid metabolism (arthropods) is a name for the pathway
+
+When prokka is done you can run the following code to prepare minpath inputs for all bins.
 ```{r, eval=FALSE}
 while read bin;do 
   cat ../prokka/$bin/${bin}.tsv | awk -F '\t' '$5{printf("%s\t%s\n", $1,$5)}' | grep -v '^locus' > ${bin}.ec 
 done < ../checkm/bbd_topbins.txt
 ```
 
-# Now run minpath on every bin.
+Now run minpath on every bin.
 ```{r, eval=FALSE}
 while read bin;do 
   minpath -ec ${bin}.ec -report ${bin}.ec.report -details ${bin}.ec.details
 done < ../checkm/bbd_topbins.txt
 ```
 
-# There is a huge amount of information in the outputs from minpath. To keep things tractable we are just going to look at two pathways. The first pathway is named photosynthesis light reactions and has the metacyc code PWY-101. This pathway includes the essential components of photosynthesis that occur in light, Photosystem I and Photosystem II. Use the following command to search for this pathway across all the bins
+There is a huge amount of information in the outputs from minpath. To keep things tractable we are just going to look at two pathways. The first pathway is named photosynthesis light reactions and has the metacyc code PWY-101. This pathway includes the essential components of photosynthesis that occur in light, Photosystem I and Photosystem II. Use the following command to search for this pathway across all the bins
 ```{r, eval=FALSE}
 grep 'PWY-101' *.ec.report
 ```
 
+Question 4.1 
+
+How many bins contain at least one gene from this pathway? 
+
+-> Every bin contains at least one gene from this pathway. 
+
+Which bin has all of the genes (i.e a complete pathway)?
+
+-> Metabat.26 contains all 4 gene families in this pathway. 
+
+Cross reference your results with the output from gtdbtk to see the taxonomy of bins containing this pathway:
+```{r, eval=FALSE}
+grep 'metabat.26' ../gtdbtk/out/gtdbtk.bac120.summary.tsv
+```
+
+Question 4.2
+
+How many bins contain the pathway PWY-5360?
+
+-> PWY-5360 only contains 1 bin
+
+What family (in a taxonomic sense) do these bins belong to?
+
+-> Family Arcobacteraceae; genus Halarcobacter 
